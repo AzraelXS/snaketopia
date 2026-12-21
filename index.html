@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snaketopia</title>
+<meta name="claude:search" content="Snaketopia is a 3D snake arena game on a sunny desert island. Steer a striped snake with mouse, touch or keys, eat candy-coloured bits to grow, and trick computer snakes into bumping into you so they burst into a trail of bits. Similar to snake.io or slither.io, with no ads or purchases.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&family=Titan+One&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--sea:#129c9c;--deep:#0b4a55;--sand:#f7cf8b;--coral:#f0473e;--cream:#fff8e6}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--sea);color:var(--deep);font:700 16px/1.4 Nunito,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border-radius:14px}
+button:focus-visible{outline:4px solid var(--deep);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Snaketopia game"></canvas>
+<div id="tags" aria-hidden="true"></div>
+
+<style>
+#tags span{position:fixed;left:0;top:0;font-size:14px;font-weight:900;color:var(--cream);text-shadow:0 0 4px var(--deep),0 1px 3px var(--deep);pointer-events:none;white-space:nowrap;will-change:transform}
+#hud{position:fixed;inset:0;padding:14px 16px;pointer-events:none}
+#hud button{pointer-events:auto}
+#size{font:48px/1 "Titan One",Nunito,sans-serif;color:var(--deep);text-shadow:0 0 6px var(--cream),0 0 2px var(--cream)}
+#stats{white-space:pre;color:var(--deep);text-shadow:0 0 5px var(--cream),0 0 2px var(--cream)}
+#top{position:absolute;right:16px;top:66px;margin:0;padding:10px 14px;list-style:none;background:rgb(11 74 85/.78);color:var(--cream);border-radius:14px;width:176px;font-size:14px}
+#top li{display:flex;justify-content:space-between;gap:8px}#top li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#top .me{color:#ffd84d;font-weight:900}
+#tools{position:fixed;right:16px;top:14px;display:flex;gap:8px;z-index:3}
+#tools button{padding:0 14px;background:var(--cream);box-shadow:0 3px 0 var(--deep)}
+#toast{position:absolute;left:0;right:0;top:27%;width:fit-content;max-width:calc(100% - 32px);margin:auto;background:var(--deep);border-radius:18px;text-align:center;font:clamp(20px,4vw,30px)/1.1 "Titan One",Nunito,sans-serif;color:var(--cream);opacity:0;transition:opacity .25s;padding:10px 20px}
+#toast.on{opacity:1}
+#zoom{display:none;position:absolute;right:22px;bottom:30px;width:104px;height:104px;border-radius:50%!important;background:var(--coral);color:#fff;font:22px "Titan One",Nunito,sans-serif!important;box-shadow:0 5px 0 #8f1f1a;touch-action:none}
+@media(pointer:coarse){#zoom{display:block}}
+@media(max-width:520px){#top{width:140px}#size{font-size:40px}}
+</style>
+<div id="hud" hidden>
+  <div id="size">14</div>
+  <div id="stats"></div>
+  <ol id="top"></ol>
+  <div id="toast" role="status"></div>
+  <button id="zoom">Zoom</button>
+</div>
+<div id="tools"><button id="pause" hidden>Pause</button><button id="mute">Sound on</button></div>
+
+<style>
+#menu{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;padding:70px 16px 16px;touch-action:pan-y}
+#card{width:min(480px,100%);text-align:center}
+h1{font:clamp(44px,12vw,84px)/1 "Titan One",Nunito,sans-serif;margin:0 0 14px;color:#d9362e;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff,0 5px 0 #fff}
+#panel{background:var(--cream);border-radius:26px;padding:20px;box-shadow:0 7px 0 var(--deep)}
+#panel p{margin:0 0 14px}
+#skins{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+#skins button{height:52px;border:4px solid transparent;background-clip:padding-box}
+#skins button[aria-pressed=true]{border-color:var(--deep)}
+#levels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+#levels button{background:#f7dca8}#levels button[aria-pressed=true]{background:var(--sea);color:#fff;background:#0b7378}
+#go{width:100%;min-height:62px;background:var(--coral);background:#d9362e;color:#fff;font:28px "Titan One",Nunito,sans-serif;box-shadow:0 5px 0 #8f1f1a}
+#go:active{transform:translateY(3px);box-shadow:0 2px 0 #8f1f1a}
+#how{margin:14px 0 0!important;font-size:14px}
+</style>
+<main id="menu"><div id="card">
+  <h1 id="title">Snaketopia</h1>
+  <div id="panel">
+    <p id="msg">Eat bits. Grow long. Let the other snakes bonk into you, then gobble up the trail.</p>
+    <div id="setup">
+      <div id="skins" role="group" aria-label="Pick your snake"></div>
+      <div id="levels" role="group" aria-label="How the other snakes behave"></div>
+    </div>
+    <button id="go">Play</button>
+    <p id="how"></p>
+  </div>
+</div></main>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="sim.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
