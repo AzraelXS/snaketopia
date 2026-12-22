@@ -52,12 +52,18 @@
       const need = Math.ceil((n + 4) * gap / STEP) + 4;
       if (p.length > need * 1.5 + 60) p.splice(0, p.length - need);
     }
+    trail(ox, oz) { // the head just moved here from (ox, oz): remember the way it came
+      const mv = Math.hypot(this.x - ox, this.z - oz); let left = this.rest + mv;
+      while (left >= STEP) { left -= STEP; const f = mv ? clamp(1 - left / mv, 0, 1) : 1; this.path.push([ox + (this.x - ox) * f, oz + (this.z - oz) * f, this.h]); }
+      this.rest = left;
+    }
   }
 
   class Sim {
     constructor({ level = 'playful', rand = Math.random, player = null } = {}) {
       this.rand = rand; this.level = LEVELS[level]; this.time = 0; this.nextId = 1;
-      this.snakes = []; this.bits = []; this.events = []; this.player = null; this.queue = [];
+      this.snakes = []; this.bits = []; this.events = []; this.player = null; this.queue = []; this.nextBit = 1;
+      this.log = null; // set to { add: [], gone: [] } to be told about every bit that comes and goes (the server does)
       this.bodies = new Grid(60000); this.owner = []; this.segRef = []; this.idx = [];
       this.food = new Grid(4000);
       for (let i = 0; i < 480; i++) this.scatter();
@@ -66,18 +72,20 @@
       for (let i = 0; i < this.level.bots; i++) this.addBot();
     }
     get R() { return R; }
+    get people() { return this.snakes.filter(s => !s.bot && s.alive); } // one when playing alone, several on a server
     addBit(x, z, v, c, big) {
       if (this.bits.length >= 2600) return;
       const d = Math.hypot(x, z), m = R - 1.5; if (d > m) { x *= m / d; z *= m / d; }
-      this.bits.push({ x, z, v, c, big: !!big, t: this.time, ph: this.rand() * TAU });
+      const f = { id: this.nextBit++, x, z, v, c, big: !!big, t: this.time, ph: this.rand() * TAU };
+      this.bits.push(f); if (this.log) this.log.add.push(f);
     }
     scatter() { const a = this.rand() * TAU, d = Math.sqrt(this.rand()) * (R - 2); this.addBit(Math.cos(a) * d, Math.sin(a) * d, 0.5, Math.floor(this.rand() * 5)); }
-    spot(clear) { // an empty place, well away from the player's head
-      let best = null, bs = -1;
+    spot(clear) { // an empty place, well away from any player's head
+      let best = null, bs = -1; const people = this.people;
       for (let t = 0; t < 24; t++) {
         const a = this.rand() * TAU, d = Math.sqrt(this.rand()) * (R - 14), x = Math.cos(a) * d, z = Math.sin(a) * d;
         let m = 30; this.bodies.near(x, z, 12, k => { const s = this.segRef[k]; m = Math.min(m, Math.hypot(s[0] - x, s[1] - z)); });
-        if (this.player && this.player.alive && Math.hypot(this.player.x - x, this.player.z - z) < clear) m = 0;
+        if (people.some(p => Math.hypot(p.x - x, p.z - z) < clear)) m = 0;
         if (m > bs) { bs = m; best = { x, z }; }
       }
       return best;
@@ -95,7 +103,10 @@
       this.player = new Snake({ ...p, a, len: 14, id: this.nextId++, bot: false, name, skin, brain });
       this.snakes.push(this.player); return this.player;
     }
-    cap() { return this.player && this.player.alive ? Math.max(12, this.player.len * this.level.cap) : 45; }
+    cap() { // with several players, rivals are sized for the average one
+      const p = this.people; return p.length ? Math.max(12, p.reduce((n, s) => n + s.len, 0) / p.length * this.level.cap) : 45;
+    }
+    remove(s) { if (s.alive) { this.kill(s, null); this.snakes = this.snakes.filter(o => o !== s); } } // someone left
     index() {
       const b = this.bodies; b.clear(); this.owner.length = this.segRef.length = this.idx.length = 0;
       for (const s of this.snakes) for (let i = 0; i < s.seg.length; i++) { b.add(s.seg[i][0], s.seg[i][1]); this.owner.push(s); this.segRef.push(s.seg[i]); this.idx.push(i); }
@@ -147,21 +158,22 @@
           want = Math.max(want, (Math.min(q[2], 3 * r) + 1.7 * r) * t * t * (3 - 2 * t));
         });
         s.h += (want - s.h) * Math.min(1, dt * 14);
-        const mv = Math.hypot(s.x - ox, s.z - oz); let left = s.rest + mv, back = left;
-        while (left >= STEP) { left -= STEP; const f = mv ? clamp(1 - left / mv, 0, 1) : 1; s.path.push([ox + (s.x - ox) * f, oz + (s.z - oz) * f, s.h]); }
-        s.rest = left;
+        s.trail(ox, oz);
         if (s.boosting) { s.len -= 2 * dt; if ((s.drip += dt) > 0.28) { s.drip = 0; const q = s.seg[s.seg.length - 1]; this.addBit(q[0], q[1], 0.4, 10 + s.skin); } }
         // slurp
         const reach = r + 2.1;
         this.food.near(s.x, s.z, reach, k => {
           const f = this.bits[k]; if (f.gone) return;
           const dx = s.x - f.x, dz = s.z - f.z, q = Math.hypot(dx, dz);
-          if (q < r + 0.45) { f.gone = true; if (!s.bot || s.len < cap) s.len += f.v * 90 / (90 + s.len); this.events.push({ type: 'eat', snake: s, big: f.big }); }
+          if (q < r + 0.45) { f.gone = true; f.by = s.id; if (!s.bot || s.len < cap) s.len += f.v * 90 / (90 + s.len); this.events.push({ type: 'eat', snake: s, big: f.big }); }
           else if (q < reach && this.time - f.t > 0.35) { const pull = Math.min(q, 13 * dt) / q; f.x += dx * pull; f.z += dz * pull; }
         });
         s.layout();
       }
-      this.bits = this.bits.filter(f => !f.gone && !(f.big && this.time - f.t > 50));
+      this.bits = this.bits.filter(f => {
+        if (!f.gone && !(f.big && this.time - f.t > 50)) return true;
+        if (this.log) this.log.gone.push(f); return false;
+      });
       let loose = 0; for (const f of this.bits) if (!f.big) loose++;
       for (let i = 0; i < 4 && loose < 480; i++, loose++) this.scatter();
       // bonks: your head against anyone else's body. Your own body never counts.
@@ -188,12 +200,13 @@
 
   // The hand-written brain. Swap it per snake: snake.brain = myModel
   function scripted(s, sim) {
-    const L = sim.level, v = sim.sense(s), p = sim.player;
-    if (s.slipT > 0) s.slipT -= 0.11; else if (sim.rand() < L.slip * 0.11) s.slipT = 0.5 + sim.rand() * 0.8;
+    const L = sim.level, v = sim.sense(s); let p = null, pd = 1e9;
+    for (const o of sim.snakes) if (!o.bot && o.alive && o !== s) { const d = Math.hypot(o.x - s.x, o.z - s.z); if (d < pd) { pd = d; p = o; } }
+    if (s.slipT > 0) s.slipT -= 0.11; else if (!s.careful && sim.rand() < L.slip * 0.11) s.slipT = 0.5 + sim.rand() * 0.8;
     s.wander += (sim.rand() - 0.5) * 0.5;
     let goal = s.wander, boost = false;
     if (v.food) { goal = s.a + v.food.angle; boost = v.food.big && v.food.dist > 5 && s.greed > 1 && s.len > 14; }
-    if (p && p.alive && s.nerve < L.hunt && s.len > 11) { // dart across the player's nose
+    if (p && s.nerve < L.hunt && s.len > 11) { // dart across the player's nose
       const lead = 9 + s.nerve * 5, tx = p.x + Math.cos(p.a) * lead, tz = p.z + Math.sin(p.a) * lead, d = Math.hypot(tx - s.x, tz - s.z);
       if (d < 24 && d > 3) { goal = Math.atan2(tz - s.z, tx - s.x); boost = d < 16 && s.len > 14; }
     }
@@ -210,6 +223,6 @@
     return { angle: ang, boost: boost && ahead > 7 };
   }
 
-  const api = { Sim, Snake, LEVELS, scripted, wrap, clamp };
+  const api = { Sim, Snake, LEVELS, STEP, scripted, wrap, clamp };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Snaketopia = api;
 })(typeof window !== 'undefined' ? window : globalThis);

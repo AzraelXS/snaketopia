@@ -24,6 +24,7 @@ button:focus-visible{outline:4px solid var(--deep);outline-offset:2px}
 
 <style>
 #tags span{position:fixed;left:0;top:0;font-size:14px;font-weight:900;color:var(--cream);text-shadow:0 0 4px var(--deep),0 1px 3px var(--deep);pointer-events:none;white-space:nowrap;will-change:transform}
+#tags .pal{font-size:17px;color:#ffd84d;z-index:1}#top .pal{color:#8ff0e0;font-weight:900}
 #hud{position:fixed;inset:0;padding:14px 16px;pointer-events:none}
 #hud button{pointer-events:auto}
 #size{font:48px/1 "Titan One",Nunito,sans-serif;color:var(--deep);text-shadow:0 0 6px var(--cream),0 0 2px var(--cream)}
@@ -64,6 +65,11 @@ h1{font:clamp(44px,12vw,84px)/1 "Titan One",Nunito,sans-serif;margin:0 0 14px;co
 #levels button{background:#f7dca8}#levels button[aria-pressed=true]{background:var(--sea);color:#fff;background:#0b7378}
 #go{width:100%;min-height:62px;background:var(--coral);background:#d9362e;color:#fff;font:28px "Titan One",Nunito,sans-serif;box-shadow:0 5px 0 #8f1f1a}
 #go:active{transform:translateY(3px);box-shadow:0 2px 0 #8f1f1a}
+#name{width:100%;height:50px;margin-bottom:12px;padding:0 14px;border:3px solid #f7dca8;border-radius:14px;background:#fff;color:inherit;font:inherit;font-size:18px;text-align:center;user-select:text;-webkit-user-select:text}
+#name:focus{outline:none;border-color:var(--deep)}
+#solo{width:100%;margin-top:14px;background:#f7dca8}
+#invite{display:flex;gap:12px;align-items:center;margin-top:14px;text-align:left;font-size:14px}
+#invite p{margin:0!important}#invite img{flex:none;border-radius:10px;background:#fff}#url{user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
 #how{margin:14px 0 0!important;font-size:14px}
 </style>
 <main id="menu"><div id="card">
@@ -71,16 +77,20 @@ h1{font:clamp(44px,12vw,84px)/1 "Titan One",Nunito,sans-serif;margin:0 0 14px;co
   <div id="panel">
     <p id="msg">Eat bits. Grow long. Let the other snakes bonk into you, then gobble up the trail.</p>
     <div id="setup">
+      <input id="name" hidden maxlength="14" placeholder="Your name" aria-label="Your name" autocomplete="off" spellcheck="false">
       <div id="skins" role="group" aria-label="Pick your snake"></div>
       <div id="levels" role="group" aria-label="How the other snakes behave"></div>
     </div>
     <button id="go">Play</button>
+    <button id="solo" hidden>Play on my own</button>
+    <div id="invite" hidden><img id="qr" alt="Code to scan to join from another device" width="92" height="92"><p><span id="who"></span><br>Scan to join, or open <b id="url"></b></p></div>
     <p id="how"></p>
   </div>
 </div></main>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="sim.js"></script>
+<script src="net.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

@@ -88,7 +88,8 @@ const body = pool(new THREE.SphereGeometry(1, 16, 11), M('#ffffff', { roughness:
 const eyes = pool(new THREE.SphereGeometry(1, 12, 9), M('#ffffff', { roughness: 0.2 }), 160, false);
 const tongues = pool(new THREE.BoxGeometry(1, 1, 1), M('#ffffff'), 80, false);
 const bits = pool(new THREE.IcosahedronGeometry(1, 1), M('#ffffff', { roughness: 0.3, emissive: '#ffffff', emissiveIntensity: 0.06 }), 2700, true);
-const bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), new THREE.MeshStandardMaterial({ color: '#dffcff', transparent: true, opacity: 0.35, roughness: 0.1, depthWrite: false })); scene.add(bubble);
+const bubbleGeo = new THREE.SphereGeometry(1, 24, 16), bubbleMat = new THREE.MeshStandardMaterial({ color: '#dffcff', transparent: true, opacity: 0.35, roughness: 0.1, depthWrite: false });
+const bubbles = Array.from({ length: 12 }, () => { const b = new THREE.Mesh(bubbleGeo, bubbleMat); scene.add(b); return b; });
 const WHITE = [1, 1, 1], INK = lin('#14202b'), PINK = lin('#e0214f');
 
 function drawSnake(s, t) {
@@ -121,6 +122,7 @@ function wake() { try { ac = ac || new (window.AudioContext || webkitAudioContex
 const keys = new Set(), ptr = { x: 0, y: 0, live: false, down: false, stick: null, id: null }; let zoomBtn = false, usingKeys = false;
 const DIRS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 addEventListener('keydown', e => {
+  if (e.target.id === 'name') { if (e.code === 'Enter') $('go').click(); return; }
   if (state === 'play' && (DIRS[e.code] || e.code === 'Space')) { e.preventDefault(); keys.add(e.code); if (DIRS[e.code]) usingKeys = true; }
   if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) togglePause();
 });
@@ -148,7 +150,7 @@ function showStick() { // drawn where the thumb first lands; the knob shows how 
 }
 $('zoom').addEventListener('pointerdown', e => { e.preventDefault(); zoomBtn = true; });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('zoom').addEventListener(ev, () => zoomBtn = false);
-addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('contextmenu', e => e.target.id !== 'name' && e.preventDefault());
 const ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hit = new THREE.Vector3(), ndc = new THREE.Vector2();
 function steer(p) {
   let x = 0, z = 0;
@@ -179,24 +181,69 @@ $('skins').onclick = e => { const b = e.target.closest('button'); if (b) { skin 
 $('levels').onclick = e => { const b = e.target.closest('button'); if (b) { level = b.dataset.l; store.set('level', level); picks(); } };
 $('mute').onclick = () => { muted = !muted; store.set('mute', muted); wake(); picks(); $('mute').blur(); };
 $('pause').onclick = () => togglePause();
-$('go').onclick = () => { wake(); if (state === 'pause') togglePause(); else if (performance.now() - overAt > 400) start(); };
+$('go').onclick = () => { wake(); if (state === 'pause') togglePause(); else if (performance.now() - overAt > 400) LAN ? join() : start(); };
+$('solo').onclick = () => { wake(); if (state === 'pause') leave(); else start(); };
 picks();
-function show(menu) { $('menu').hidden = !menu; $('pause').hidden = state !== 'play'; $('hud').hidden = state === 'menu'; if (menu) $('go').focus({ preventScroll: true }); else document.activeElement?.blur(); }
+function show(menu) { $('menu').hidden = !menu; $('pause').hidden = state !== 'play'; $('hud').hidden = state === 'menu'; if (menu && !LAN) $('go').focus({ preventScroll: true }); else document.activeElement?.blur(); }
 function start() {
+  if (sim.remote) sim.leave();
   sim = new Sim({ level, player: { skin } }); state = 'play'; keys.clear(); ptr.down = zoomBtn = false; dropStick(); ptr.live = false;
   sim.player.kills = 0; focus = { x: sim.player.x, z: sim.player.z }; show(false); toast('Bubble on! Go go go!'); tone(330, 660, 0.25);
 }
-function togglePause() {
-  if (state === 'play') { state = 'pause'; keys.clear(); ptr.down = zoomBtn = false; dropStick(); $('title').textContent = 'Paused'; $('msg').textContent = 'Your snake is having a little rest.'; $('setup').hidden = true; $('go').textContent = 'Keep going'; show(true); }
-  else if (state === 'pause') { state = 'play'; show(false); }
+
+/* playing together: only when the page came from server/server.js, which sets window.LAN */
+const LAN = !!window.LAN; let joining = null, myId = store.get('id', '');
+if (!myId) { myId = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(36)).join(''); store.set('id', myId); }
+function join() {
+  if (joining) return;
+  const name = $('name').value.trim(), who = { id: myId, name, skin, level }; store.set('name', name);
+  if (sim.remote && !sim.quit && sim.ready) return sim.again(who);
+  $('go').textContent = 'Joining...';
+  joining = new Snaketopia.Remote(who, { ready: arrive, fail(why) { joining = null; if (!sim.remote || sim.quit) home(why); } });
 }
-addEventListener('blur', () => state === 'play' && togglePause());
+function arrive(r) { // the whole island just came in: on joining, on playing again, and after a dropped connection
+  joining = null; sim = r; const p = r.player;
+  if (!p && state === 'over') return; // still looking on after a bonk
+  if (!p) return home('Your snake wandered off while you were away.');
+  focus = { x: p.x, z: p.z }; if (state === 'play' || state === 'pause') return;
+  state = 'play'; keys.clear(); ptr.down = zoomBtn = false; dropStick(); ptr.live = false; show(false); toast('Bubble on! Go go go!'); tone(330, 660, 0.25);
+}
+function leave() { sim.leave(); home('Eat bits. Grow long. Let the other snakes bonk into you, then gobble up the trail.'); }
+function home(msg) {
+  if (sim.remote) { sim.leave(); sim = new Sim({ level: 'playful' }); }
+  state = 'menu'; dropStick(); $('title').textContent = 'Snaketopia'; $('msg').textContent = msg; $('setup').hidden = false; buttons(); show(true);
+}
+function buttons() { // what the two menu buttons say
+  const rest = state === 'pause';
+  $('go').textContent = rest ? 'Keep going' : LAN ? 'Play together' : state === 'over' ? 'Play again' : 'Play';
+  $('solo').hidden = !(rest ? sim.remote : LAN); $('solo').textContent = rest ? 'Leave the island' : 'Play on my own';
+  $('invite').hidden = !LAN || rest;
+}
+async function whosOn() {
+  if (!LAN || state === 'play' || $('menu').hidden) return;
+  try {
+    const w = await (await fetch('/who')).json(), l = w.level[0].toUpperCase() + w.level.slice(1);
+    $('who').textContent = w.names.length ? `On the island now: ${w.names.join(', ')} (${l} snakes).` : 'Nobody is on the island yet. The first one in picks how the snakes behave.';
+  } catch { $('who').textContent = "Can't reach the island right now."; }
+}
+if (LAN) {
+  $('name').hidden = false; $('name').value = store.get('name', ''); $('qr').src = '/qr.svg';
+  fetch('/where').then(r => r.text()).then(u => $('url').textContent = u.replace(/^https?:\/\//, '')).catch(() => {});
+  setInterval(whosOn, 3000); whosOn();
+}
+buttons();
+
+function togglePause() {
+  if (state === 'play') { state = 'pause'; keys.clear(); ptr.down = zoomBtn = false; dropStick(); $('title').textContent = 'Paused'; $('msg').textContent = sim.remote ? 'Your snake looks after itself for 45 seconds, then it leaves the island.' : 'Your snake is having a little rest.'; $('setup').hidden = true; if (sim.remote) sim.rest(true); buttons(); show(true); }
+  else if (state === 'pause') { state = 'play'; if (sim.remote) sim.rest(false); show(false); }
+}
+addEventListener('blur', () => { keys.clear(); ptr.down = zoomBtn = false; if (state === 'play' && !sim.remote) togglePause(); });
 document.addEventListener('visibilitychange', () => document.hidden && state === 'play' && togglePause());
 function over(p, by) {
   const n = Math.floor(p.len), rec = n > best; if (rec) { best = n; store.set('best', best); }
   state = 'over'; overAt = performance.now(); dropStick(); $('title').textContent = 'Bonk!';
-  $('msg').textContent = `You bumped into ${by ? by.name : 'something'}. You were ${n} long and ${p.kills} ${p.kills === 1 ? 'snake' : 'snakes'} bonked into you.${rec ? ' That is your longest yet.' : ''}`;
-  $('setup').hidden = false; $('go').textContent = 'Play again'; show(true);
+  $('msg').textContent = `${by ? `You bumped into ${by.name}.` : 'Your snake went home for a nap.'} You were ${n} long and ${p.kills} ${p.kills === 1 ? 'snake' : 'snakes'} bonked into you.${rec ? ' That is your longest yet.' : ''}`;
+  $('setup').hidden = false; buttons(); show(true); whosOn();
 }
 function toast(s) { $('toast').textContent = s; $('toast').classList.add('on'); toastT = 2; }
 function events() {
@@ -204,33 +251,41 @@ function events() {
   for (const e of sim.events) {
     if (e.type === 'eat' && e.snake === p) { const now = performance.now(); eatN = now - eatAt < 500 ? Math.min(eatN + 1, 14) : 0; if (now - eatAt > 45 || !eatN) { const f = 420 * Math.pow(2, eatN / 12); tone(f, f * 1.3, 0.07, 0.07); } eatAt = now; }
     if (e.type === 'die') {
-      if (e.snake === p) { tone(300, 70, 0.5, 0.2, 'sawtooth'); shake = 1; if (state === 'play') over(p, e.by); }
+      if (e.snake === p) { tone(300, 70, 0.5, 0.2, 'sawtooth'); shake = 1; if (state === 'play' || state === 'pause') over(p, e.by); }
       else if (e.by === p && p) { toast(`${e.snake.name} bonked into you!`); [523, 659, 784].forEach((f, i) => tone(f, f, 0.14, 0.12, 'triangle', i * 0.07)); shake = 0.4; }
+      else if (sim.remote && !e.snake.bot) toast(e.by ? `${e.snake.name} bonked into ${e.by.name}!` : `${e.snake.name} left`);
     }
+    if (e.type === 'join') { toast(`${e.snake.name} is here!`); tone(440, 880, 0.2); }
   }
   sim.events.length = 0;
 }
+
+const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
 /* ---------- drawing ---------- */
 const tags = new Map(), v3 = new THREE.Vector3();
 function drawTags() {
   const seen = new Set();
   for (const s of sim.snakes) {
-    if (!s.bot) continue; seen.add(s.id); let el = tags.get(s.id);
-    if (!el) { el = document.createElement('span'); el.textContent = s.name; $('tags').append(el); tags.set(s.id, el); }
+    if (s === sim.player) continue; seen.add(s.id); let el = tags.get(s.id);
+    if (!el) { el = document.createElement('span'); el.textContent = s.name; if (!s.bot) el.className = 'pal'; $('tags').append(el); tags.set(s.id, el); }
     v3.set(s.x, s.h + s.r * 3, s.z).project(cam);
-    const on = Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1 && state === 'play'; el.style.display = on ? '' : 'none';
+    const on = Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1 && v3.z < 1 && state === 'play', far = !on && !s.bot && state === 'play'; el.style.display = on || far ? '' : 'none';
     if (on) el.style.transform = `translate(${((v3.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v3.y) / 2 * innerHeight - 16).toFixed(1)}px) translateX(-50%)`;
+    if (far) { // a friend who is out of view: their name waits at the edge of the screen, on the side they're on
+      const dx = s.x - focus.x, dz = s.z - focus.z, w = innerWidth / 2 - 60, h = innerHeight / 2 - 40, k = Math.min(w / Math.abs(dx || 1e-6), h / Math.abs(dz || 1e-6));
+      el.style.transform = `translate(${(innerWidth / 2 + dx * k).toFixed(1)}px,${(innerHeight / 2 + dz * k - 10).toFixed(1)}px) translateX(-50%)`;
+    }
   }
   for (const [id, el] of tags) if (!seen.has(id)) { el.remove(); tags.delete(id); }
 }
 let hudT = 0;
 function hud(dt) {
   if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.remove('on');
-  if ((hudT -= dt) > 0 || state !== 'play') return; hudT = 0.2; const p = sim.player;
+  if ((hudT -= dt) > 0 || state !== 'play' || !sim.player) return; hudT = 0.2; const p = sim.player;
   $('size').textContent = Math.floor(p.len); $('stats').textContent = `Bonks ${p.kills}   Longest ${Math.max(best, Math.floor(p.len))}`;
   const rank = [...sim.snakes].sort((a, b) => b.len - a.len), n = innerWidth < 520 ? 3 : 5, rows = rank.slice(0, n); if (!rows.includes(p)) rows[n - 1] = p;
-  $('top').innerHTML = rows.map(s => `<li class="${s === p ? 'me' : ''}"><span>${rank.indexOf(s) + 1}. ${s.name}</span><span>${Math.floor(s.len)}</span></li>`).join('');
+  $('top').innerHTML = rows.map(s => `<li class="${s === p ? 'me' : s.bot ? '' : 'pal'}"><span>${rank.indexOf(s) + 1}. ${esc(s.name)}</span><span>${Math.floor(s.len)}</span></li>`).join('');
 }
 function size() { gl.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
 addEventListener('resize', size); size();
@@ -255,14 +310,15 @@ function draw(dt, t) {
     bits.put(f.x, k + 0.12 + pop + (calm ? 0 : Math.sin(t * 3 + f.ph) * 0.1), f.z, k, k, k, f.ph, sk ? sk[Math.floor(f.ph * 9) % sk.length] : CANDY[f.c]);
   }
   body.end(); eyes.end(); tongues.end(); bits.end();
-  bubble.visible = !!(live && p.age < 3); if (bubble.visible) { bubble.position.set(p.x, p.r, p.z); bubble.scale.setScalar(p.r * 2.4 * (p.age > 2.2 ? 1 + Math.sin(t * 30) * 0.08 : 1)); }
+  const safe = sim.snakes.filter(s => !s.bot && s.age < 3); // new players can't bonk yet
+  bubbles.forEach((b, i) => { const s = safe[i]; b.visible = !!s; if (s) { b.position.set(s.x, s.r, s.z); b.scale.setScalar(s.r * 2.4 * (s.age > 2.2 ? 1 + Math.sin(t * 30) * 0.08 : 1)); } });
   drawTags(); gl.render(scene, cam);
 }
 
 let last = 0, slow = 0, frames = 0;
 function tick(dt, t) {
-  if (state !== 'pause') {
-    if (state === 'play' && sim.player.alive) steer(sim.player);
+  if (state !== 'pause' || sim.remote) { // the shared island never waits
+    if (state === 'play' && sim.player?.alive) steer(sim.player);
     const n = Math.max(1, Math.ceil(dt * 60 - 0.05)); for (let i = 0; i < n; i++) sim.step(dt / n);
     events();
   }

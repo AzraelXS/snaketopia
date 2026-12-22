@@ -18,6 +18,19 @@ python3 -m http.server 8123
 
 Then visit <http://localhost:8123/welcome.html>.
 
+## Play together
+
+The [`server/`](server) folder runs one shared island for up to 12 players. Everyone opens the same address, types a name and taps **Play together**. The menu shows a code for the next person to scan. Come and go as you like: there are no rounds.
+
+```bash
+cd server
+npm install
+node server.js          # quick try, needs Node 18+
+sudo ./install.sh       # or: install it as a service that starts on boot
+```
+
+It listens on port 8090. See [`server/README.md`](server/README.md) for the firewall, settings and updating.
+
 ## How to play
 
 | | Desktop | Touch |
@@ -46,6 +59,8 @@ Your longest snake, chosen pattern and sound setting are saved in your browser.
 | `index.html` | The game page: canvas, HUD and menus |
 | `game.js` | Drawing (three.js), input, sound and menus |
 | `sim.js` | The rules. No graphics, so it also runs in Node |
+| `net.js` | Shows the shared island when playing together |
+| `server/` | The server for playing together, and its installer |
 | `welcome.html` | Landing page that links into the game |
 
 ### Writing your own snake brain
