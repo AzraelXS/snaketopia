@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Welcome to Snaketopia</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Snaketopia is a cheerful 3D snake arena on a sunny desert island. Eat bits, grow long, and let the other snakes bonk into you.">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&family=Titan+One&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--sea:#129c9c;--deep:#0b4a55;--sand:#f7cf8b;--coral:#d9362e;--cream:#fff8e6}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--deep);font:700 17px/1.5 Nunito,system-ui,sans-serif;
+  background:radial-gradient(circle at 50% 38%,var(--sand) 0 40%,#efb970 40% 44%,#d8f5e4 44% 45.5%,#3dbdb2 45.5% 50%,var(--sea) 50%) fixed}
+main{max-width:860px;margin:0 auto;padding:48px 20px 40px;text-align:center}
+h1{font:clamp(52px,13vw,104px)/1 "Titan One",Nunito,sans-serif;margin:0 0 8px;color:var(--coral);text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff,0 6px 0 #fff}
+.tag{font-size:clamp(18px,3vw,22px);margin:0 0 28px;font-weight:900}
+.shot{display:block;width:100%;height:auto;border-radius:22px;border:6px solid var(--cream);box-shadow:0 8px 0 var(--deep)}
+.play{display:inline-block;margin:32px 0 8px;padding:14px 56px;background:var(--coral);color:#fff;text-decoration:none;border-radius:18px;font:32px "Titan One",Nunito,sans-serif;box-shadow:0 6px 0 #8f1f1a}
+.play:active{transform:translateY(3px);box-shadow:0 3px 0 #8f1f1a}
+.play:focus-visible{outline:4px solid var(--deep);outline-offset:3px}
+.free{margin:0 0 36px;font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;text-align:left}
+@media(max-width:560px){.cards{grid-template-columns:1fr}}
+.card{background:var(--cream);border-radius:22px;padding:18px 20px;box-shadow:0 6px 0 var(--deep)}
+.card h2{font:22px "Titan One",Nunito,sans-serif;margin:0 0 6px;color:var(--coral)}
+.card p{margin:0}
+kbd{font:inherit;background:#f7dca8;border-radius:6px;padding:0 6px}
+footer{margin-top:36px;font-size:14px;color:var(--cream)}
+footer a{color:inherit}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Snaketopia</h1>
+  <p class="tag">Eat bits. Grow long. Let the other snakes bonk into you.</p>
+
+  <img class="shot" src="docs/screenshot.png" width="857" height="536" alt="A rainbow-striped snake curls up on a sandy island while blue and black-and-yellow rival snakes slither nearby. The score reads 36 and a leaderboard shows the player in first place.">
+
+  <a class="play" href="index.html">Play now</a>
+  <p class="free">Free, no ads, no sign-up. Runs right in your browser.</p>
+
+  <div class="cards">
+    <section class="card">
+      <h2>Steer</h2>
+      <p>Point with your mouse or use the arrow keys. On a phone, drag anywhere.</p>
+    </section>
+    <section class="card">
+      <h2>Zoom</h2>
+      <p>Hold click, <kbd>Space</kbd> or the Zoom button for a burst of speed. It costs you a bit of tail.</p>
+    </section>
+    <section class="card">
+      <h2>Bonk</h2>
+      <p>When a rival bumps into your body it bursts into snacks. Bump your own head into someone and it's your turn to burst.</p>
+    </section>
+    <section class="card">
+      <h2>Pick your mood</h2>
+      <p>Eight snake patterns and three kinds of rivals: Sleepy, Playful or Sneaky.</p>
+    </section>
+  </div>
+
+  <footer>Crossing your own body is always safe. Your longest snake is saved on this device.</footer>
+</main>
+</body>
+</html>
