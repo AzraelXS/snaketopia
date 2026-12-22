@@ -125,16 +125,27 @@ addEventListener('keydown', e => {
   if ((e.code === 'KeyP' || e.code === 'Escape') && !e.repeat) togglePause();
 });
 addEventListener('keyup', e => keys.delete(e.code));
-canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') ptr.down = true; else if (ptr.id === null) { ptr.id = e.pointerId; ptr.stick = { ox: e.clientX, oy: e.clientY, dx: 0, dy: 0 }; } usingKeys = false; });
+const REACH = 56; // how far the knob travels from the middle of the stick
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse') ptr.down = true;
+  else if (ptr.id === null && state === 'play') { ptr.id = e.pointerId; try { canvas.setPointerCapture(e.pointerId); } catch {} ptr.stick = { ox: e.clientX, oy: e.clientY, dx: 0, dy: 0 }; showStick(); }
+  usingKeys = false;
+});
 addEventListener('pointermove', e => {
   if (e.pointerType === 'mouse') { if (Math.hypot(e.clientX - ptr.x, e.clientY - ptr.y) > 2) usingKeys = false; ptr.x = e.clientX; ptr.y = e.clientY; ptr.live = true; }
   else if (e.pointerId === ptr.id && ptr.stick) { // a thumbstick that appears wherever you touch and follows a long drag
     const k = ptr.stick; k.dx = e.clientX - k.ox; k.dy = e.clientY - k.oy; const d = Math.hypot(k.dx, k.dy);
-    if (d > 60) { k.ox += k.dx * (1 - 60 / d); k.oy += k.dy * (1 - 60 / d); }
+    if (d > REACH) { const f = 1 - REACH / d; k.ox += k.dx * f; k.oy += k.dy * f; k.dx -= k.dx * f; k.dy -= k.dy * f; }
+    showStick();
   }
 });
-const lift = e => { if (e.pointerType === 'mouse') ptr.down = false; if (e.pointerId === ptr.id) { ptr.id = null; ptr.stick = null; } };
-addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+const lift = e => { if (e.pointerType === 'mouse') ptr.down = false; if (e.pointerId === ptr.id) dropStick(); };
+addEventListener('pointerup', lift); addEventListener('pointercancel', lift); canvas.addEventListener('lostpointercapture', lift);
+function dropStick() { ptr.id = null; ptr.stick = null; showStick(); }
+function showStick() { // drawn where the thumb first lands; the knob shows how hard you're pushing
+  const el = $('stick'), k = ptr.stick; el.hidden = !k; if (!k) return;
+  el.style.transform = `translate(${k.ox}px,${k.oy}px)`; el.firstElementChild.style.transform = `translate(${k.dx}px,${k.dy}px)`;
+}
 $('zoom').addEventListener('pointerdown', e => { e.preventDefault(); zoomBtn = true; });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('zoom').addEventListener(ev, () => zoomBtn = false);
 addEventListener('contextmenu', e => e.preventDefault());
@@ -172,18 +183,18 @@ $('go').onclick = () => { wake(); if (state === 'pause') togglePause(); else if 
 picks();
 function show(menu) { $('menu').hidden = !menu; $('pause').hidden = state !== 'play'; $('hud').hidden = state === 'menu'; if (menu) $('go').focus({ preventScroll: true }); else document.activeElement?.blur(); }
 function start() {
-  sim = new Sim({ level, player: { skin } }); state = 'play'; keys.clear(); ptr.down = zoomBtn = false; ptr.stick = null; ptr.id = null; ptr.live = false;
+  sim = new Sim({ level, player: { skin } }); state = 'play'; keys.clear(); ptr.down = zoomBtn = false; dropStick(); ptr.live = false;
   sim.player.kills = 0; focus = { x: sim.player.x, z: sim.player.z }; show(false); toast('Bubble on! Go go go!'); tone(330, 660, 0.25);
 }
 function togglePause() {
-  if (state === 'play') { state = 'pause'; keys.clear(); ptr.down = zoomBtn = false; $('title').textContent = 'Paused'; $('msg').textContent = 'Your snake is having a little rest.'; $('setup').hidden = true; $('go').textContent = 'Keep going'; show(true); }
+  if (state === 'play') { state = 'pause'; keys.clear(); ptr.down = zoomBtn = false; dropStick(); $('title').textContent = 'Paused'; $('msg').textContent = 'Your snake is having a little rest.'; $('setup').hidden = true; $('go').textContent = 'Keep going'; show(true); }
   else if (state === 'pause') { state = 'play'; show(false); }
 }
 addEventListener('blur', () => state === 'play' && togglePause());
 document.addEventListener('visibilitychange', () => document.hidden && state === 'play' && togglePause());
 function over(p, by) {
   const n = Math.floor(p.len), rec = n > best; if (rec) { best = n; store.set('best', best); }
-  state = 'over'; overAt = performance.now(); $('title').textContent = 'Bonk!';
+  state = 'over'; overAt = performance.now(); dropStick(); $('title').textContent = 'Bonk!';
   $('msg').textContent = `You bumped into ${by ? by.name : 'something'}. You were ${n} long and ${p.kills} ${p.kills === 1 ? 'snake' : 'snakes'} bonked into you.${rec ? ' That is your longest yet.' : ''}`;
   $('setup').hidden = false; $('go').textContent = 'Play again'; show(true);
 }

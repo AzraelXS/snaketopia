@@ -37,6 +37,8 @@ button:focus-visible{outline:4px solid var(--deep);outline-offset:2px}
 #toast.on{opacity:1}
 #zoom{display:none;position:absolute;right:22px;bottom:30px;width:104px;height:104px;border-radius:50%!important;background:var(--coral);color:#fff;font:22px "Titan One",Nunito,sans-serif!important;box-shadow:0 5px 0 #8f1f1a;touch-action:none}
 @media(pointer:coarse){#zoom{display:block}}
+#stick{position:fixed;left:0;top:0;width:120px;height:120px;margin:-60px;border-radius:50%;background:rgb(11 74 85/.34);border:3px solid rgb(255 248 230/.85);pointer-events:none;z-index:2}
+#stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--cream);box-shadow:0 4px 0 rgb(11 74 85/.45)}
 @media(max-width:520px){#top{width:140px}#size{font-size:40px}}
 </style>
 <div id="hud" hidden>
@@ -46,6 +48,7 @@ button:focus-visible{outline:4px solid var(--deep);outline-offset:2px}
   <div id="toast" role="status"></div>
   <button id="zoom">Zoom</button>
 </div>
+<div id="stick" hidden aria-hidden="true"><i></i></div>
 <div id="tools"><button id="pause" hidden>Pause</button><button id="mute">Sound on</button></div>
 
 <style>
